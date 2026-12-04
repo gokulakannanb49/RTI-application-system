@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTI Application Tracking System</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">RTI</div>
+                <div>
+                    <h1>RTI Application Tracking System</h1>
+                    <p>Right to Information Portal &bull; Department FIFO Queue Management</p>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <span class="db-pill">
+                    <span class="dot"></span>
+                    MySQL Connected
+                </span>
+                <button id="reloadQueuesBtn" class="btn btn-outline-light" type="button">
+                    Reload Queues
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Summary Metrics -->
+        <section class="stats-grid" aria-label="System Summary">
+            <div class="stat-card">
+                <span class="stat-label">Total Applications</span>
+                <strong id="statTotal" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card stat-pending">
+                <span class="stat-label">Pending in Queues</span>
+                <strong id="statPending" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card stat-progress">
+                <span class="stat-label">In Progress</span>
+                <strong id="statInProgress" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card stat-responded">
+                <span class="stat-label">Responded</span>
+                <strong id="statResponded" class="stat-value">0</strong>
+            </div>
+        </section>
+
+        <!-- Portal Navigation Tabs -->
+        <nav class="portal-tabs" aria-label="Portal Navigation">
+            <button class="tab-btn active" data-tab="applicant" type="button">Applicant Portal</button>
+            <button class="tab-btn" data-tab="department" type="button">Department Officer Portal</button>
+            <button class="tab-btn" data-tab="admin" type="button">Admin Portal</button>
+        </nav>
+
+        <!-- ==================== APPLICANT PORTAL ==================== -->
+        <section id="tab-applicant" class="tab-panel active">
+            <div class="two-col-layout">
+                <!-- Left Column: Sign In / Register -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Citizen Account</h2>
+                        <div class="segmented" id="authModeToggle">
+                            <button type="button" class="seg-btn active" data-auth="login">Sign In</button>
+                            <button type="button" class="seg-btn" data-auth="register">Register</button>
+                        </div>
+                    </div>
+
+                    <div id="activeApplicantBanner" class="active-user-box hidden">
+                        <div class="active-user-info">
+                            <span class="badge badge-responded">Signed In</span>
+                            <h3 id="activeApplicantName"></h3>
+                            <p id="activeApplicantMeta"></p>
+                        </div>
+                        <button id="logoutApplicantBtn" class="btn btn-secondary btn-sm" type="button">Switch Account</button>
+                    </div>
+
+                    <form id="loginApplicantForm" class="form-stack">
+                        <div class="form-group">
+                            <label for="lookupInput">Applicant ID or Email Address</label>
+                            <input id="lookupInput" type="text" placeholder="e.g. aarav.sharma@example.com or 1" required>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Sign In / Lookup</button>
+
+                        <div class="quick-picks">
+                            <span class="quick-label">Quick Demo Sign-In:</span>
+                            <div id="quickApplicantPills" class="pill-list"></div>
+                        </div>
+                    </form>
+
+                    <form id="registerApplicantForm" class="form-stack hidden">
+                        <div class="form-group">
+                            <label for="regName">Full Name</label>
+                            <input id="regName" type="text" placeholder="Enter full name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="regEmail">Email Address</label>
+                            <input id="regEmail" type="email" placeholder="name@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="regPhone">Phone Number (7-15 digits)</label>
+                            <input id="regPhone" type="text" placeholder="9876543210" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="regAddress">Residential Address</label>
+                            <textarea id="regAddress" rows="2" placeholder="Street, City" required></textarea>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Create Applicant Account</button>
+                    </form>
+                </div>
+
+                <!-- Right Column: File Query + Track Applications -->
+                <div class="stack-col">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>File New RTI Application</h2>
+                            <span class="hint-text">Enqueues at the back of the selected department's queue</span>
+                        </div>
+                        <div id="fileQueryPrompt" class="empty-state">
+                            Please sign in or register on the left to file an RTI application.
+                        </div>
+                        <form id="createQueryForm" class="form-stack hidden">
+                            <div class="form-group">
+                                <label for="queryDepartmentSelect">Target Department</label>
+                                <select id="queryDepartmentSelect" required></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="querySubject">Subject</label>
+                                <input id="querySubject" type="text" placeholder="Brief subject of information requested" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="queryDescription">Detailed Description</label>
+                                <textarea id="queryDescription" rows="3" placeholder="Clearly describe the public information you are requesting..." required></textarea>
+                            </div>
+                            <button class="btn btn-primary" type="submit">Submit RTI Application</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>My Applications &amp; Official Responses</h2>
+                            <span id="myQueryCount" class="count-chip">0 applications</span>
+                        </div>
+                        <div id="myQueriesList" class="query-cards">
+                            <div class="empty-state">Sign in to view your submitted RTI applications and responses.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== DEPARTMENT OFFICER PORTAL ==================== -->
+        <section id="tab-department" class="tab-panel">
+            <div class="card dept-selector-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Select Department Workspace</h2>
+                        <p class="subtitle">Applications are processed strictly in First-In, First-Out (FIFO) order by filing date.</p>
+                    </div>
+                </div>
+                <div id="departmentSelectorGrid" class="dept-selector-grid"></div>
+            </div>
+
+            <div class="two-col-layout dept-workspace">
+                <!-- Left: Pending FIFO Queue -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 id="selectedDeptTitle">Pending Queue</h2>
+                            <p id="selectedDeptOfficer" class="subtitle"></p>
+                        </div>
+                        <span id="deptQueueSizeBadge" class="count-chip">Queue Size: 0</span>
+                    </div>
+
+                    <div class="queue-highlight">
+                        <div class="queue-highlight-top">
+                            <span class="peek-label">NEXT TO PROCESS (FRONT OF QUEUE)</span>
+                            <button id="processNextBtn" class="btn btn-primary" type="button">
+                                Process Next Query (Dequeue)
+                            </button>
+                        </div>
+                        <div id="peekBox" class="peek-box">
+                            No pending queries in queue.
+                        </div>
+                    </div>
+
+                    <div class="queue-flow-header">
+                        <span>Waiting Line (Front &rarr; Rear)</span>
+                        <span class="hint-text">Oldest filed first</span>
+                    </div>
+                    <div id="deptQueueList" class="queue-list"></div>
+                </div>
+
+                <!-- Right: In-Progress Queries & Response Submission -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>In-Progress Applications</h2>
+                            <p class="subtitle">Write an official response or reject an application after review.</p>
+                        </div>
+                        <span id="inProgressCountBadge" class="count-chip">0 active</span>
+                    </div>
+                    <div id="inProgressList" class="query-cards"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ADMIN PORTAL ==================== -->
+        <section id="tab-admin" class="tab-panel">
+            <div class="two-col-layout admin-forms">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Add New Department</h2>
+                    </div>
+                    <form id="addDepartmentForm" class="form-stack">
+                        <div class="form-group">
+                            <label for="newDeptName">Department Name</label>
+                            <input id="newDeptName" type="text" placeholder="e.g. Health & Sanitation Department" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="newDeptOfficer">Assigned Officer Name</label>
+                            <input id="newDeptOfficer" type="text" placeholder="e.g. Dr. Meera Iyer" required>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Add Department</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Assign / Update Officer</h2>
+                    </div>
+                    <form id="assignOfficerForm" class="form-stack">
+                        <div class="form-group">
+                            <label for="assignDeptSelect">Department</label>
+                            <select id="assignDeptSelect" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="assignOfficerName">New Officer Name</label>
+                            <input id="assignOfficerName" type="text" placeholder="Enter officer full name" required>
+                        </div>
+                        <button class="btn btn-secondary" type="submit">Update Assigned Officer</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2>Departments Overview</h2>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Department Name</th>
+                                <th>Assigned Officer</th>
+                                <th>Pending Queue Size</th>
+                                <th>Next Query in Queue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminDepartmentsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header wrap-header">
+                    <h2>All RTI Applications</h2>
+                    <div class="filter-bar">
+                        <input id="adminSearchInput" type="search" placeholder="Search subject, applicant, department...">
+                        <div class="filter-pills" id="statusFilterPills">
+                            <button type="button" class="filter-pill active" data-status="ALL">All</button>
+                            <button type="button" class="filter-pill" data-status="PENDING">Pending</button>
+                            <button type="button" class="filter-pill" data-status="IN_PROGRESS">In Progress</button>
+                            <button type="button" class="filter-pill" data-status="RESPONDED">Responded</button>
+                            <button type="button" class="filter-pill" data-status="REJECTED">Rejected</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Applicant</th>
+                                <th>Department</th>
+                                <th>Subject</th>
+                                <th>Date Filed</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminQueriesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Query Detail Modal -->
+    <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modalTitle">Application Details</h2>
+                <button id="closeModalBtn" class="icon-close" type="button" aria-label="Close">&times;</button>
+            </div>
+            <div id="modalBody" class="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
